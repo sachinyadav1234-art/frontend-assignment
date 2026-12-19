@@ -3,55 +3,201 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Studio production work tracker redesigned to surface blocked, overdue, and due-today jobs in under 5 seconds.">
   <title>All work · Workspace</title>
+  <script>
+    // Apply saved or system theme before first paint to avoid flashing.
+    (function () {
+      try {
+        var saved = localStorage.getItem("workspace-theme");
+        var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+        var theme = saved === "light" || saved === "dark" ? saved : (prefersDark ? "dark" : "light");
+        document.documentElement.dataset.theme = theme;
+      } catch (e) {
+        document.documentElement.dataset.theme = "light";
+      }
+    })();
+  </script>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
-  <aside class="sidebar">
-    <div class="brand">Workspace</div>
-    <nav>
-      <p class="nav-label">Production</p>
-      <a class="nav-link is-active" href="#">All work</a>
-      <a class="nav-link" href="#">Shoots</a>
-      <a class="nav-link" href="#">Post</a>
-      <a class="nav-link" href="#">Deliveries</a>
+  <a class="skip-link" href="#work-sections">Skip to work list</a>
+
+  <div class="sidebar-backdrop" id="sidebar-backdrop" hidden></div>
+
+  <aside class="sidebar" id="sidebar" aria-label="Workspace navigation and filters">
+    <div class="sidebar-top">
+      <div class="brand">Workspace</div>
+      <button type="button" class="icon-btn sidebar-close" id="sidebar-close" aria-label="Close navigation menu">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+
+    <nav aria-label="Views">
+      <p class="nav-label">Views</p>
+      <button type="button" class="nav-link is-active" id="nav-all-work" aria-current="page">
+        <span class="nav-link-text">All work</span>
+        <span class="nav-count" id="nav-all-count">—</span>
+      </button>
+      <button type="button" class="nav-link" id="nav-attention">
+        <span class="nav-link-text">Needs attention</span>
+        <span class="nav-count nav-count-alert" id="nav-attention-count">—</span>
+      </button>
+      <button type="button" class="nav-link" id="nav-review">
+        <span class="nav-link-text">Client review</span>
+        <span class="nav-count" id="nav-review-count">—</span>
+      </button>
 
       <p class="nav-label">Clients</p>
-      <div id="client-links"></div>
+      <div id="client-links" class="nav-group"></div>
 
-      <p class="nav-label">Internal</p>
-      <a class="nav-link" href="#">Admin</a>
-      <a class="nav-link" href="#">Hiring</a>
+      <p class="nav-label">Team</p>
+      <div id="team-links" class="nav-group"></div>
     </nav>
   </aside>
 
-  <main class="main">
+  <main class="main" id="main-content">
     <header class="page-head">
-      <p class="eyebrow">Production</p>
-      <h1>All work</h1>
-      <p class="subtitle" id="subtitle"></p>
+      <div class="page-head-left">
+        <button type="button" class="icon-btn mobile-menu-btn" id="mobile-menu-btn" aria-label="Open navigation and filters" aria-controls="sidebar" aria-expanded="false">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 5h14M3 10h14M3 15h14" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+        </button>
+        <div>
+          <p class="eyebrow" id="today-eyebrow">Production</p>
+          <h1>All work</h1>
+          <p class="subtitle" id="subtitle">Loading jobs…</p>
+        </div>
+      </div>
+
+      <div class="page-head-controls">
+        <div class="state-switch" role="group" aria-label="Dataset state">
+          <button type="button" class="state-btn is-active" data-state="normal" aria-pressed="true">Normal</button>
+          <button type="button" class="state-btn" data-state="empty" aria-pressed="false">Empty</button>
+          <button type="button" class="state-btn" data-state="overloaded" aria-pressed="false">Overloaded (5x)</button>
+        </div>
+
+        <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Switch color theme" aria-pressed="false">
+          <svg class="theme-icon theme-icon-moon" viewBox="0 0 20 20" aria-hidden="true"><path d="M16.5 12.6A7 7 0 0 1 7.4 3.5a7.5 7.5 0 1 0 9.1 9.1Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>
+          <svg class="theme-icon theme-icon-sun" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.5" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M15.3 4.7l-1.4 1.4M6.1 13.9l-1.4 1.4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+          <span id="theme-label">Dark</span>
+        </button>
+      </div>
     </header>
 
-    <table class="work-table">
-      <thead>
-        <tr>
-          <th>ID</th>
-          <th>Title</th>
-          <th>Client</th>
-          <th>Brand</th>
-          <th>Type</th>
-          <th>Status</th>
-          <th>Priority</th>
-          <th>Owners</th>
-          <th>Due</th>
-        </tr>
-      </thead>
-      <tbody id="rows"></tbody>
-    </table>
+    <section class="triage-strip" aria-label="Today's triage summary">
+      <button type="button" class="triage-card triage-card-blocked" id="kpi-blocked" aria-pressed="false">
+        <span class="triage-label">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><polygon points="6.6,2.5 13.4,2.5 17.5,6.6 17.5,13.4 13.4,17.5 6.6,17.5 2.5,13.4 2.5,6.6" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="M6.8 6.8l6.4 6.4" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+          Blocked
+        </span>
+        <span class="triage-value" id="kpi-blocked-count">—</span>
+        <span class="triage-note" id="kpi-blocked-note">Waiting to be unblocked</span>
+      </button>
+
+      <button type="button" class="triage-card triage-card-overdue" id="kpi-overdue" aria-pressed="false">
+        <span class="triage-label">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="M10 6.2v4.6M10 13.6v.2" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></svg>
+          Overdue
+        </span>
+        <span class="triage-value" id="kpi-overdue-count">—</span>
+        <span class="triage-note" id="kpi-overdue-note">Past deadline</span>
+      </button>
+
+      <button type="button" class="triage-card triage-card-today" id="kpi-today" aria-pressed="false">
+        <span class="triage-label">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.75"/><path d="M10 5.8v4.5l3 1.8" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Due today
+        </span>
+        <span class="triage-value" id="kpi-today-count">—</span>
+        <span class="triage-note" id="kpi-today-note">Due end of day</span>
+      </button>
+    </section>
+
+    <section class="filters" aria-label="Filter jobs">
+      <div class="filter-field filter-search">
+        <label for="filter-search">Search</label>
+        <div class="search-wrap">
+          <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="9" cy="9" r="5.5" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M13.2 13.2L17 17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          <input type="search" id="filter-search" placeholder="ID, title, client, type, or owner…" autocomplete="off">
+        </div>
+      </div>
+
+      <div class="filter-field">
+        <label for="filter-client">Client</label>
+        <select id="filter-client">
+          <option value="all">All clients</option>
+        </select>
+      </div>
+
+      <div class="filter-field">
+        <label for="filter-status">Status</label>
+        <select id="filter-status">
+          <option value="all">All statuses</option>
+          <option value="blocked">Blocked</option>
+          <option value="client_review">Client review</option>
+          <option value="in_progress">In progress</option>
+          <option value="todo">To do</option>
+          <option value="done">Done</option>
+        </select>
+      </div>
+
+      <div class="filter-field">
+        <label for="filter-due">Due date</label>
+        <select id="filter-due">
+          <option value="all">Any due date</option>
+          <option value="overdue">Overdue</option>
+          <option value="today">Due today</option>
+          <option value="next7">Next 7 days</option>
+          <option value="later">Later</option>
+        </select>
+      </div>
+
+      <div class="filter-actions">
+        <button type="button" class="clear-btn" id="clear-filters" hidden>Clear filters</button>
+      </div>
+    </section>
+
+    <div class="results-bar">
+      <p class="results-summary" id="results-summary" role="status" aria-live="polite"></p>
+      <div class="active-chips" id="active-chips" aria-label="Active filters"></div>
+    </div>
+
+    <div class="overload-banner" id="overload-banner" hidden>
+      <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3L18 16.5H2L10 3Z" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M10 8v4M10 14.3v.1" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      <span id="overload-text">Overloaded simulation: 250 jobs (5x normal data).</span>
+    </div>
+
+    <section id="work-sections" class="work-sections" tabindex="-1" aria-label="Work items grouped by urgency"></section>
   </main>
+
+  <div class="drawer-backdrop" id="drawer-backdrop" hidden></div>
+  <aside class="drawer" id="detail-drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-title" hidden>
+    <div class="drawer-head">
+      <p class="drawer-id" id="drawer-id"></p>
+      <button type="button" class="icon-btn" id="drawer-close" aria-label="Close job details">
+        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M5 5l10 10M15 5L5 15" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/></svg>
+      </button>
+    </div>
+
+    <h2 class="drawer-title" id="drawer-title"></h2>
+    <div class="drawer-badges" id="drawer-badges"></div>
+    <p class="drawer-callout" id="drawer-callout" hidden></p>
+
+    <dl class="drawer-meta" id="drawer-meta"></dl>
+
+    <div class="drawer-team">
+      <p class="drawer-section-label">Assigned team</p>
+      <ul class="team-detail-list" id="drawer-owners"></ul>
+    </div>
+
+    <div class="drawer-actions">
+      <button type="button" class="drawer-btn drawer-btn-primary" id="drawer-filter-client"></button>
+      <button type="button" class="drawer-btn" id="drawer-copy-id">Copy job ID</button>
+    </div>
+  </aside>
 
   <script type="module" src="app.js"></script>
 </body>
